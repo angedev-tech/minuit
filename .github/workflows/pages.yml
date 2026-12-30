@@ -24,10 +24,11 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Préparer le fichier autonome
-        run: |
-          mkdir -p _site
-          cp index.html _site/index.html
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Construire les fichiers autonomes
+        run: node construire.mjs
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
