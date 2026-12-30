@@ -181,7 +181,8 @@ h1 {font-weight: 400}
 #suite svg {color: var(--or)}
 .medaillon {
   width: 114px; height: 114px; display: block; margin: auto; flex: none; padding: 4px; border: 1px solid #ffdb87;
-  border-radius: 50%; box-shadow: inset 0 0 0 2px #152749,inset 0 0 0 4px #efc579,0 0 20px #faca6933,0 5px 15px #08153142;
+  border-radius: 50%; object-fit: cover; object-position: center; image-rendering: auto;
+  box-shadow: inset 0 0 0 2px #152749,inset 0 0 0 4px #efc579,0 0 20px #faca6933,0 5px 15px #08153142;
 }
 .nom, .signature {font: 400 2.5rem/1.21 var(--plume)}
 .nom {color: var(--or); margin-bottom: .25em}
@@ -900,6 +901,7 @@ const Portrait = (() => {
     y = borne(y, (taille - h) / 2, (h - taille) / 2);
     ctx.fillStyle = '#0a1c3f';
     ctx.fillRect(0, 0, taille, taille);
+    ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(image, (taille-w)/2+x, (taille-h)/2+y, w, h);
   }
@@ -1051,9 +1053,10 @@ const Portrait = (() => {
     const canvas = document.createElement('canvas');
     let resultat = src;
     // Taille adaptative, selon la richesse des détails et la place laissée par le message.
-    for (const n of [152,128,108,92,80,68,56]) {
+    for (const n of [320,256,224,192,152,128,108,92,80,68,56]) {
       canvas.width = canvas.height = n;
       const c = canvas.getContext('2d');
+      c.imageSmoothingEnabled = true;
       c.imageSmoothingQuality = 'high';
       c.drawImage(img, 0, 0, n, n);
       for (const q of [.72,.53,.37,.25]) {
@@ -1132,7 +1135,7 @@ const Partage = (() => {
     verifierCrypto();
     if (!valide(carte)) throw new Error('Cette carte contient des données non valides.');
     const entete = utf8.encode(JSON.stringify([carte.prenom,carte.message,carte.signature]));
-    const budget = Math.max(900, Math.floor((1990 - base().length)*.75) - entete.length - 68);
+    const budget = Math.max(2200, Math.min(12000, Math.floor((24000 - base().length)*.75) - entete.length - 68));
     const src = compact ? await Portrait.reduire(carte.photo,budget) : carte.photo;
     const photo = src ? octets(src.split(',')[1]) : new Uint8Array();
     const contenu = new Uint8Array(2 + entete.length + photo.length);
@@ -1255,6 +1258,8 @@ const Partage = (() => {
     const [fond,photo] = await Promise.all([decor(),carte.photo ? Portrait.charger(carte.photo) : null,
       ...[plume,roman,chiffres].map(p=>document.fonts.load('64px '+p))]);
     ctx.drawImage(fond,0,0,1080,1920);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     const ombre = ctx.createRadialGradient(540,780,100,540,780,850);
     ombre.addColorStop(0,'#00102bbd');
     ombre.addColorStop(1,'#00102b00');
