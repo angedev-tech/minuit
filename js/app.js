@@ -36,14 +36,18 @@
   }
 
   // Préparer l’adresse dès la validation pour que le clic de partage reste un geste utilisateur.
-  function preparer(fragment='') {
+  function preparer(fragment='', actualiserAdresse=false) {
     const version = ++numero;
     adresse = erreurLien = '';
     const boutons = tous('.copie,.partager');
     boutons.forEach(b => { b.disabled = true; });
-    const promesse = fragment ? Promise.resolve(fragment) : Partage.chiffrer(carte);
-    promesse.then(code => {
-      if (version === numero) adresse = Partage.base()+'#'+code;
+    Partage.lien(carte,fragment).then(lien => {
+      if (version !== numero) return;
+      adresse = lien;
+      if (actualiserAdresse && location.origin === new URL(lien).origin) {
+        // Le bouton de partage du navigateur doit aussi envoyer la carte affichée.
+        try { history.replaceState(null,'',lien); } catch { /* La copie reste disponible. */ }
+      }
     }).catch(err => {
       if (version === numero) erreurLien = err.message;
     }).finally(() => {
@@ -149,7 +153,7 @@
       try { history.pushState(null,'',location.pathname + location.search); } catch { /* Fichier local */ }
     }
     afficher(true);
-    preparer();
+    preparer('',true);
     $('ouvrir').focus({preventScroll:true});
   };
 
@@ -167,10 +171,6 @@
       notifier(erreurLien || 'Le lien est en cours de préparation.');
       return false;
     }
-    if (adresse.startsWith('file:')) {
-      manuel('Ce lien local fonctionne uniquement sur cet appareil. Pour l’envoyer, publiez Minuit sur GitHub Pages et créez le lien depuis le site. Vous pouvez aussi joindre le fichier HTML autonome.');
-      return false;
-    }
     return true;
   }
   for (const b of tous('.copie')) b.onclick = async () => {
@@ -178,7 +178,7 @@
     try {
       await navigator.clipboard.writeText(adresse);
       notifier('Lien copié avec succès ! Vous pouvez maintenant l’envoyer à votre proche.'+
-        (adresse.length>2000 ? ' Si le lien est tronqué, joignez le fichier HTML.' : ''),6000);
+        (adresse.length>Partage.longueurCible ? ' Si le lien est tronqué, joignez le fichier HTML.' : ''),6000);
     } catch {
       manuel('La copie automatique est indisponible. Copiez le lien sélectionné avec le menu de votre appareil.');
     }

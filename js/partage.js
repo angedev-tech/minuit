@@ -4,10 +4,11 @@
 // La partie chiffrée est formée d’un en-tête JSON de longueur préfixée et du portrait binaire.
 const Partage = (() => {
   const metaCarte = document.querySelector('meta[name="carte-minuit"]');
-  const metaSite = document.querySelector('meta[name="site-minuit"]');
   const joint = metaCarte.content;
-  const site = metaSite.content;
-  metaCarte.content = metaSite.content = '';
+  metaCarte.content = '';
+  // Même depuis un fichier HTML ou un serveur de développement, le destinataire ouvre le site public.
+  const site = 'https://angedev-tech.github.io/minuit/';
+  const longueurCible = 2000;
   // Capturer le gabarit vierge avant toute insertion de données ou de styles dynamiques.
   const original = document.querySelector('link[rel=stylesheet],script[src]') ? null :
     '<!doctype html>\n' + document.documentElement.outerHTML;
@@ -32,19 +33,6 @@ const Partage = (() => {
     if (encoder(bytes) !== s) throw new Error('Encodage incomplet');
     return bytes;
   }
-  function base() {
-    const courant = new URL(location.href);
-    courant.hash = '';
-    courant.search = '';
-    // Une carte HTML téléchargée depuis un site conserve son adresse publique d’origine.
-    if (courant.protocol === 'file:' && site) {
-      try {
-        const url = new URL(texte.decode(decoder(site)));
-        if (url.protocol === 'https:' && !url.username && !url.password) return url.origin + url.pathname;
-      } catch { /* L’adresse locale reste utilisable pour les essais. */ }
-    }
-    return courant.href;
-  }
   function verifierTextes(tableau) {
     return Array.isArray(tableau) && tableau.length === 3 &&
       tableau.every((val,i) => typeof val === 'string' && val.length <= limites[i]);
@@ -61,7 +49,9 @@ const Partage = (() => {
     verifierCrypto();
     if (!valide(carte)) throw new Error('Cette carte contient des données non valides.');
     const entete = utf8.encode(JSON.stringify([carte.prenom,carte.message,carte.signature]));
-    const budget = Math.max(2200, Math.min(12000, Math.floor((24000 - base().length)*.75) - entete.length - 68));
+    // Le paquet en base64url inclut la clé, le nonce, le tag et deux octets de longueur.
+    const place = Math.floor((longueurCible - site.length - 1 - PREFIXE.length) * 3 / 4);
+    const budget = Math.max(600, place - 32 - 12 - 16 - 2 - entete.length);
     const src = compact ? await Portrait.reduire(carte.photo,budget) : carte.photo;
     const photo = src ? octets(src.split(',')[1]) : new Uint8Array();
     const contenu = new Uint8Array(2 + entete.length + photo.length);
@@ -76,6 +66,11 @@ const Partage = (() => {
     paquet.set(iv,32);
     paquet.set(new Uint8Array(chiffre),44);
     return PREFIXE + encoder(paquet);
+  }
+
+  async function lien(carte, fragment = '') {
+    if (fragment && site.length + 1 + fragment.length <= longueurCible) return site + '#' + fragment;
+    return site + '#' + await chiffrer(carte);
   }
 
   async function dechiffrer(fragment, fichier = false) {
@@ -132,9 +127,7 @@ const Partage = (() => {
   async function exporterHTML(carte) {
     const modele = await autonome();
     const code = await chiffrer(carte,false);
-    const adresse = base().startsWith('https://') ? encoder(utf8.encode(base())) : '';
-    const html = modele.replace('name="carte-minuit" content=""','name="carte-minuit" content="'+code+'"')
-      .replace('name="site-minuit" content=""','name="site-minuit" content="'+adresse+'"');
+    const html = modele.replace('name="carte-minuit" content=""','name="carte-minuit" content="'+code+'"');
     if (!html.includes('content="'+code+'"')) throw new Error('La carte n’a pas pu être intégrée.');
     telecharger(new Blob([html],{type:'text/html;charset=utf-8'}),'Minuit-2027.html');
   }
@@ -269,5 +262,5 @@ const Partage = (() => {
     telecharger(blob,'Minuit-2027.png');
   }
 
-  return { joint, base, chiffrer, dechiffrer, valide, exporterPNG, exporterHTML };
+  return { joint, lien, longueurCible, dechiffrer, valide, exporterPNG, exporterHTML };
 })();

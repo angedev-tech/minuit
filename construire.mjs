@@ -14,14 +14,18 @@ if (!html.includes(feuille)) {
 const css = readFileSync(join(racine, 'css', 'style.css'), 'utf8');
 html = html.replace(feuille, `<style>\n${css}\n</style>`);
 
+// Partage capture le document pendant son exécution. Le script de l’application
+// doit déjà être présent pour que les cartes HTML puissent aussi créer des liens.
+const scripts = [];
 for (const module of modules) {
   const balise = `<script src="js/${module}.js"></script>`;
   if (!html.includes(balise)) {
     throw new Error(`La balise du module js/${module}.js est absente de index.html.`);
   }
-  const source = readFileSync(join(racine, 'js', `${module}.js`), 'utf8');
-  html = html.replace(balise, `<script>\n${source}\n</script>`);
+  scripts.push(readFileSync(join(racine, 'js', `${module}.js`), 'utf8'));
+  html = html.replace(balise, '');
 }
+html = html.replace('</body>', () => `<script>\n${scripts.join('\n')}\n</script>\n</body>`);
 
 if (/href="css\/style\.css"|src="js\/(?:portrait|partage|app)\.js"/.test(html)) {
   throw new Error('Des fichiers CSS ou JavaScript n’ont pas été intégrés au HTML.');
